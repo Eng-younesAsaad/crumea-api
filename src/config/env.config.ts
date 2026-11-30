@@ -11,6 +11,10 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   /** Direct Neon connection (no `-pooler`) — Prisma Migrate via `prisma.config.ts`. */
   DATABASE_URL_UNPOOLED: z.string().url(),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_ACCESS_EXPIRES_IN: z.string().min(2).default('15m'),
+  JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
 });
 
 export type Env = z.infer<typeof envSchema>;

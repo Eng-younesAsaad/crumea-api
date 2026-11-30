@@ -11,6 +11,7 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
+  | 'TOO_MANY_REQUESTS'
   | 'INTERNAL_ERROR'
   | 'SERVICE_UNAVAILABLE';
 
@@ -59,6 +60,10 @@ export class ApiError extends Error {
 
   public static conflict(message = 'Resource conflict'): ApiError {
     return new ApiError(409, 'CONFLICT', message);
+  }
+
+  public static tooManyRequests(message = 'Too many requests, please try again later'): ApiError {
+    return new ApiError(429, 'TOO_MANY_REQUESTS', message);
   }
 
   public static internal(message = 'Internal server error', cause?: unknown): ApiError {
