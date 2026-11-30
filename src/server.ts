@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { env } from './config/env.config.js';
+import { disconnectPrisma } from './lib/prisma.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -31,10 +32,19 @@ function shutdown(signal: NodeJS.Signals): void {
   server.close((error) => {
     if (error) {
       console.error('❌ Error during shutdown:', error);
-      process.exit(1);
+    } else {
+      console.log('✅ HTTP server closed.');
     }
-    console.log('✅ HTTP server closed.');
-    process.exit(0);
+
+    disconnectPrisma()
+      .then(() => {
+        console.log('✅ Database connections closed.');
+        process.exit(error ? 1 : 0);
+      })
+      .catch((dbError: unknown) => {
+        console.error('❌ Error closing database connections:', dbError);
+        process.exit(1);
+      });
   });
   server.closeIdleConnections();
 }

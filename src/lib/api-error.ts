@@ -11,7 +11,8 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
-  | 'INTERNAL_ERROR';
+  | 'INTERNAL_ERROR'
+  | 'SERVICE_UNAVAILABLE';
 
 interface ApiErrorOptions {
   details?: readonly ErrorDetail[];
@@ -62,5 +63,9 @@ export class ApiError extends Error {
 
   public static internal(message = 'Internal server error', cause?: unknown): ApiError {
     return new ApiError(500, 'INTERNAL_ERROR', message, cause === undefined ? {} : { cause });
+  }
+
+  public static serviceUnavailable(message = 'Service unavailable', cause?: unknown): ApiError {
+    return new ApiError(503, 'SERVICE_UNAVAILABLE', message, cause === undefined ? {} : { cause });
   }
 }
