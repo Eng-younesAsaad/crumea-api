@@ -6,6 +6,8 @@ import { env } from './config/env.config.js';
 import { authRouter } from './features/auth/auth.routes.js';
 import { categoriesRouter } from './features/categories/categories.routes.js';
 import { healthRouter } from './features/health/health.routes.js';
+import { newsletterRouter } from './features/newsletter/newsletter.routes.js';
+import { ordersRouter } from './features/orders/orders.routes.js';
 import { productsRouter } from './features/products/products.routes.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
@@ -17,6 +19,8 @@ function createApiRouter(): Router {
   router.use('/auth', authRouter);
   router.use('/categories', categoriesRouter);
   router.use('/products', productsRouter);
+  router.use('/orders', ordersRouter);
+  router.use('/newsletter', newsletterRouter);
   return router;
 }
 

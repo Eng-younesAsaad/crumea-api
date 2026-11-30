@@ -100,3 +100,12 @@ interface ConfirmedOrder {
 | `paymentMethod: 'cod'`                       | `PaymentMethod.COD`                                     |
 | `ConfirmedOrder.items[].price`               | `OrderItem.unitPriceCents` (snapshot at order time)     |
 | `ConfirmedOrder.subtotal/shipping/tax/total` | `Order.subtotalCents/shippingCents/taxCents/totalCents` |
+
+## Pricing & Shipping Constants (`crumea_shop/features/cart/cart.logic.ts`)
+
+| Constant                  | Major Units (USD) | Backend Integer Cents / Rate |
+| ------------------------- | ----------------- | ---------------------------- |
+| `FREE_SHIPPING_THRESHOLD` | `$50.00`          | `5000` cents                 |
+| `STANDARD_SHIPPING_FEE`   | `$5.00`           | `500` cents                  |
+| `EXPRESS_SHIPPING_FEE`    | `$15.00`          | `1500` cents                 |
+| `TAX_RATE`                | `8%`              | `0.08`                       |
