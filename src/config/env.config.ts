@@ -15,6 +15,8 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().min(2).default('15m'),
   JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  /** Optional Redis URL for response caching; when omitted, the cache layer is a pure no-op. */
+  REDIS_URL: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

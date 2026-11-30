@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError } from '../../lib/api-error.js';
+import { getCached, invalidateCacheByPrefix, setCached } from '../../lib/cache.js';
 import { isRecordNotFoundError, isUniqueConstraintError } from '../../lib/prisma-errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { toSlug } from '../../lib/slug.js';
@@ -9,6 +11,57 @@ import type {
   UpdateProductInput,
 } from './products.schema.js';
 import type { DeletedProductDTO, PaginatedProductsResult, ProductDTO } from './products.types.js';
+
+const CATEGORIES_CACHE_PREFIX = 'crumea:categories:';
+const PRODUCTS_CACHE_PREFIX = 'crumea:products:';
+const PRODUCTS_CACHE_TTL_SECONDS = 60;
+
+const cachedPaginatedProductsSchema: z.ZodType<PaginatedProductsResult> = z.object({
+  items: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      slug: z.string(),
+      description: z.string(),
+      priceCents: z.number().int(),
+      price: z.number(),
+      image: z.string(),
+      inStock: z.boolean(),
+      categoryId: z.number().int(),
+      category: z.string(),
+      categorySlug: z.string(),
+      createdAt: z.string(),
+      updatedAt: z.string(),
+    }),
+  ),
+  meta: z.object({
+    page: z.number().int(),
+    limit: z.number().int(),
+    total: z.number().int(),
+    totalPages: z.number().int(),
+  }),
+});
+
+function buildProductsListCacheKey(query: ProductQueryInput): string {
+  const parts = [
+    `page=${query.page}`,
+    `limit=${query.limit}`,
+    `sort=${query.sort}`,
+    `category=${query.category ?? ''}`,
+    `inStock=${query.inStock === undefined ? '' : String(query.inStock)}`,
+    `minPrice=${query.minPrice ?? ''}`,
+    `maxPrice=${query.maxPrice ?? ''}`,
+    `search=${query.search ?? ''}`,
+  ];
+  return `${PRODUCTS_CACHE_PREFIX}list:${parts.join('&')}`;
+}
+
+async function invalidateCatalogCache(): Promise<void> {
+  await Promise.all([
+    invalidateCacheByPrefix(PRODUCTS_CACHE_PREFIX),
+    invalidateCacheByPrefix(CATEGORIES_CACHE_PREFIX),
+  ]);
+}
 
 const PRODUCT_WITH_CATEGORY_INCLUDE = {
   category: {
@@ -116,6 +169,12 @@ async function ensureCategoryExists(categoryId: number): Promise<void> {
 
 export const productsService = {
   async listProducts(query: ProductQueryInput): Promise<PaginatedProductsResult> {
+    const cacheKey = buildProductsListCacheKey(query);
+    const cached = await getCached(cacheKey, cachedPaginatedProductsSchema);
+    if (cached !== null) {
+      return cached;
+    }
+
     const where = buildProductWhere(query);
     const orderBy = buildProductOrderBy(query.sort);
     const skip = (query.page - 1) * query.limit;
@@ -134,7 +193,7 @@ export const productsService = {
 
     const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
 
-    return {
+    const result: PaginatedProductsResult = {
       items: rows.map(toProductDTO),
       meta: {
         page: query.page,
@@ -143,6 +202,9 @@ export const productsService = {
         totalPages,
       },
     };
+
+    await setCached(cacheKey, result, PRODUCTS_CACHE_TTL_SECONDS);
+    return result;
   },
 
   async getProductById(id: number): Promise<ProductDTO> {
@@ -180,6 +242,7 @@ export const productsService = {
         include: PRODUCT_WITH_CATEGORY_INCLUDE,
       });
 
+      await invalidateCatalogCache();
       return toProductDTO(created);
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {
@@ -224,6 +287,7 @@ export const productsService = {
         include: PRODUCT_WITH_CATEGORY_INCLUDE,
       });
 
+      await invalidateCatalogCache();
       return toProductDTO(updated);
     } catch (error: unknown) {
       if (isRecordNotFoundError(error)) {
@@ -242,6 +306,7 @@ export const productsService = {
         where: { id },
       });
 
+      await invalidateCatalogCache();
       return { deletedId: id };
     } catch (error: unknown) {
       if (isRecordNotFoundError(error)) {

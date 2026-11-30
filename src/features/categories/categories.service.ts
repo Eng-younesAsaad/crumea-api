@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError } from '../../lib/api-error.js';
+import { getCached, invalidateCacheByPrefix, setCached } from '../../lib/cache.js';
 import {
   isForeignKeyConstraintError,
   isRecordNotFoundError,
@@ -9,6 +11,22 @@ import { prisma } from '../../lib/prisma.js';
 import { toSlug } from '../../lib/slug.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from './categories.schema.js';
 import type { CategoryDTO, DeletedCategoryDTO } from './categories.types.js';
+
+const CATEGORIES_CACHE_PREFIX = 'crumea:categories:';
+const PRODUCTS_CACHE_PREFIX = 'crumea:products:';
+const CATEGORIES_LIST_CACHE_KEY = 'crumea:categories:list';
+const CATEGORIES_CACHE_TTL_SECONDS = 60;
+
+const cachedCategoryListSchema: z.ZodType<CategoryDTO[]> = z.array(
+  z.object({
+    id: z.number().int(),
+    name: z.string(),
+    slug: z.string(),
+    productCount: z.number().int(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  }),
+);
 
 const CATEGORY_WITH_COUNT_INCLUDE = {
   _count: {
@@ -33,14 +51,29 @@ function toCategoryDTO(row: CategoryWithCountRow): CategoryDTO {
   };
 }
 
+async function invalidateCatalogCache(): Promise<void> {
+  await Promise.all([
+    invalidateCacheByPrefix(CATEGORIES_CACHE_PREFIX),
+    invalidateCacheByPrefix(PRODUCTS_CACHE_PREFIX),
+  ]);
+}
+
 export const categoriesService = {
   async listCategories(): Promise<CategoryDTO[]> {
+    const cached = await getCached(CATEGORIES_LIST_CACHE_KEY, cachedCategoryListSchema);
+    if (cached !== null) {
+      return cached;
+    }
+
     const rows = await prisma.category.findMany({
       orderBy: { name: 'asc' },
       include: CATEGORY_WITH_COUNT_INCLUDE,
     });
 
-    return rows.map(toCategoryDTO);
+    const result = rows.map(toCategoryDTO);
+    await setCached(CATEGORIES_LIST_CACHE_KEY, result, CATEGORIES_CACHE_TTL_SECONDS);
+
+    return result;
   },
 
   async createCategory(input: CreateCategoryInput): Promise<CategoryDTO> {
@@ -58,6 +91,7 @@ export const categoriesService = {
         include: CATEGORY_WITH_COUNT_INCLUDE,
       });
 
+      await invalidateCatalogCache();
       return toCategoryDTO(created);
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {
@@ -83,6 +117,7 @@ export const categoriesService = {
         include: CATEGORY_WITH_COUNT_INCLUDE,
       });
 
+      await invalidateCatalogCache();
       return toCategoryDTO(updated);
     } catch (error: unknown) {
       if (isRecordNotFoundError(error)) {
@@ -101,6 +136,7 @@ export const categoriesService = {
         where: { id },
       });
 
+      await invalidateCatalogCache();
       return { deletedId: id };
     } catch (error: unknown) {
       if (isRecordNotFoundError(error)) {

@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env.config.js';
 import { sendError } from '../lib/api-response.js';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1_000;
@@ -9,7 +10,8 @@ export const apiRateLimiter = rateLimit({
   limit: 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  skip: (req) => req.path === '/health' || req.originalUrl.startsWith('/api/health'),
+  skip: (req) =>
+    env.NODE_ENV === 'test' || req.path === '/health' || req.originalUrl.startsWith('/api/health'),
   handler: (_req, res) => {
     sendError(res, {
       statusCode: 429,
@@ -24,6 +26,7 @@ export const authRateLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: () => env.NODE_ENV === 'test',
   handler: (_req, res) => {
     sendError(res, {
       statusCode: 429,

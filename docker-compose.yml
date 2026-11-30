@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: crumea-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crumea
+      POSTGRES_PASSWORD: crumea_dev_password
+      POSTGRES_DB: crumea_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - crumea_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U crumea -d crumea_db']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: crumea-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - crumea_redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  crumea-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crumea-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - '4000:4000'
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      CORS_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgresql://crumea:crumea_dev_password@postgres:5432/crumea_db?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://crumea:crumea_dev_password@postgres:5432/crumea_db?schema=public
+      JWT_ACCESS_SECRET: 9f4c8b1e6a2d7f0359c1e8b4a7d206f583c91a4e7b2d6f0835a1c7e9b4d2068f
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_DAYS: 7
+      COOKIE_SAME_SITE: lax
+      REDIS_URL: redis://redis:6379
+
+volumes:
+  crumea_pgdata:
+  crumea_redisdata:

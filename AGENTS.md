@@ -106,3 +106,9 @@ At the end of **EVERY** phase, append any new non-obvious error or pitfall encou
 - **Static sub-routes (`/me`) MUST be registered before parametric routes (`/:id`):** In `orders.routes.ts`, `GET /me` must precede `GET /:id`; otherwise Express matches `/api/orders/me` against `/:id` and rejects `"me"` with `400 VALIDATION_ERROR` on UUID validation.
 - **Exhaustive `switch` enum mappers instead of `as` casts:** Map frontend lowercase literals (`'standard' | 'express'`, `'card' | 'cod'`) to Prisma enums (`DeliveryMethod`, `PaymentMethod`) and back via exhaustive `switch` statements so TypeScript verifies completeness without type assertions.
 - **Order item snapshots & duplicate `productId` merging:** Merge duplicate `productId` entries before querying products, enforce the per-product quantity cap (`<= 50`) on the merged total, and snapshot `productName`, `productImage`, and `unitPriceCents` inside `prisma.$transaction` so later catalog edits never alter historical orders.
+
+### Phase 7 — Redis Cache, Automated Tests (Vitest + Supertest), Docker & CI
+
+- **Fail-open optional Redis cache (`src/lib/cache.ts`):** When `REDIS_URL` is unset, export pure no-op cache functions without instantiating `ioredis`. When `REDIS_URL` is set, validate cached JSON with Zod `safeParse` (never `JSON.parse(raw) as T`) and wrap every Redis operation in `try/catch` so cache outages degrade gracefully to PostgreSQL queries.
+- **Catalog cache cross-invalidation:** Creating, updating, or deleting a category or product must invalidate both `crumea:categories:` and `crumea:products:` prefixes because product responses embed category names/slugs and category responses embed `_count.products`.
+- **Sequential integration tests against shared Neon DB:** Set `fileParallelism: false` in `vitest.config.ts` and skip `express-rate-limit` when `env.NODE_ENV === 'test'` so integration suites do not race on shared tables or trip `429 TOO_MANY_REQUESTS`.
