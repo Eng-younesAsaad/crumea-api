@@ -3,10 +3,10 @@ import type { ErrorDetail } from './api-error.js';
 
 export type ResponseMeta = Readonly<Record<string, unknown>>;
 
-export interface SuccessResponse<T> {
+export interface SuccessResponse<T, M = ResponseMeta> {
   success: true;
   data: T;
-  meta?: ResponseMeta;
+  meta?: M;
 }
 
 export interface ErrorResponse {
@@ -18,16 +18,42 @@ export interface ErrorResponse {
   };
 }
 
-export type ApiResponse<T> = SuccessResponse<T> | ErrorResponse;
+export type ApiResponse<T, M = ResponseMeta> = SuccessResponse<T, M> | ErrorResponse;
 
-interface SendSuccessOptions {
+export interface SendSuccessOptions<M = ResponseMeta> {
   statusCode?: number;
-  meta?: ResponseMeta;
+  meta?: M;
 }
 
-export function sendSuccess<T>(res: Response, data: T, options: SendSuccessOptions = {}): void {
-  const { statusCode = 200, meta } = options;
-  const body: SuccessResponse<T> =
+export function sendSuccess<T, M = ResponseMeta>(
+  res: Response,
+  data: T,
+  options?: SendSuccessOptions<M>,
+): void;
+export function sendSuccess<T, M = ResponseMeta>(
+  res: Response,
+  data: T,
+  statusCode?: number,
+  meta?: M,
+): void;
+export function sendSuccess<T, M = ResponseMeta>(
+  res: Response,
+  data: T,
+  optionsOrStatusCode?: SendSuccessOptions<M> | number,
+  maybeMeta?: M,
+): void {
+  let statusCode = 200;
+  let meta: M | undefined;
+
+  if (typeof optionsOrStatusCode === 'number') {
+    statusCode = optionsOrStatusCode;
+    meta = maybeMeta;
+  } else if (optionsOrStatusCode !== undefined) {
+    statusCode = optionsOrStatusCode.statusCode ?? 200;
+    meta = optionsOrStatusCode.meta;
+  }
+
+  const body: SuccessResponse<T, M> =
     meta === undefined ? { success: true, data } : { success: true, data, meta };
 
   res.status(statusCode).json(body);

@@ -4,7 +4,9 @@ import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.config.js';
 import { authRouter } from './features/auth/auth.routes.js';
+import { categoriesRouter } from './features/categories/categories.routes.js';
 import { healthRouter } from './features/health/health.routes.js';
+import { productsRouter } from './features/products/products.routes.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { apiRateLimiter } from './middlewares/rate-limit.middleware.js';
@@ -13,6 +15,8 @@ function createApiRouter(): Router {
   const router = Router();
   router.use('/health', healthRouter);
   router.use('/auth', authRouter);
+  router.use('/categories', categoriesRouter);
+  router.use('/products', productsRouter);
   return router;
 }
 
